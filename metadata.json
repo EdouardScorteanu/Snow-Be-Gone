@@ -1,0 +1,6 @@
+{
+  "name": "Snow Be Gone",
+  "description": "Reliable hand-shoveled driveway, patio, and walkway clearing in English and French starting at a $15 base price.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
