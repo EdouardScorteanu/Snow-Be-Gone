@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Globe, Phone, Snowflake } from 'lucide-react';
+import heroWinterImg from '../assets/images/hero_winter_driveway_1797353673466.jpg';
 import { BUSINESS_INFO, type TranslationDictionary } from '../data/translations';
 import type { Language } from '../utils/pricing';
 
@@ -9,7 +10,7 @@ interface HeroProps {
   t: TranslationDictionary;
 }
 
-const HERO_IMAGE_PATH = '/src/assets/images/hero_winter_driveway_1797353673466.jpg';
+const HERO_IMAGE_PATH = heroWinterImg;
 
 export function Hero({ lang, onChangeLang, t }: HeroProps) {
   const [imageError, setImageError] = useState(false);

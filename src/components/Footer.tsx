@@ -20,7 +20,7 @@ export function Footer({ lang, onChangeLang, t }: FooterProps) {
             className="inline-flex shrink-0 items-center rounded-lg bg-white px-2.5 py-1.5 shadow-sm transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
           >
             <img
-              src="/assets/aistudio/image_455c694d.png"
+              src={`${import.meta.env.BASE_URL}assets/aistudio/image_455c694d.png`}
               alt="Snow Be Gone"
               width={72}
               height={54}

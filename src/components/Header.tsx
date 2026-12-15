@@ -13,7 +13,7 @@ export function Header({ t }: HeaderProps) {
           className="inline-flex shrink-0 items-center gap-3 whitespace-nowrap font-display text-lg font-extrabold tracking-normal text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400"
         >
           <img
-            src="/logo-mark.png"
+            src={`${import.meta.env.BASE_URL}logo-mark.png`}
             alt="Snow Be Gone logo"
             width={40}
             height={40}

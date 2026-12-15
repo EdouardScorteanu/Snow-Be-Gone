@@ -91,26 +91,59 @@ export function ContactSection({
       },
     );
 
-    setIsSubmitting(true);
-    try {
-      const response = await fetch('/api/requests', {
+    const requestPayload = JSON.stringify({
+      name,
+      contact,
+      address,
+      planType,
+      referralCode,
+      notes,
+      lang,
+    });
+
+    const postRequest = async (endpoint: string) => {
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          contact,
-          address,
-          planType,
-          referralCode,
-          notes,
-          lang,
-        }),
+        body: requestPayload,
       });
+      const json = await res.json().catch(() => null);
+      return { res, json };
+    };
 
-      const data = await response.json().catch(() => null);
+    setIsSubmitting(true);
+    try {
+      let { res: response, json: data } = await postRequest('/api/requests');
 
-      if (!response.ok || !data?.ok) {
-        if (data?.errors) {
+      if (!data && response.status === 404 && typeof window !== 'undefined') {
+        const isGithubPages = window.location.hostname.endsWith('github.io');
+        if (isGithubPages) {
+          try {
+            const fallbackResult = await postRequest(
+              'https://ais-pre-cw4zqgaxmqqthu7clgxnjd-595409422241.us-west1.run.app/api/requests',
+            );
+            response = fallbackResult.res;
+            data = fallbackResult.json;
+          } catch {
+            // Static host without reachable backend falls through to prepared email state
+          }
+        }
+      }
+
+      if (!data) {
+        setSubmission({
+          deliveredDirectly: false,
+          shareableCode: generateShareableReferralCode(name, address),
+          fallbackMessage,
+          fallbackAddress: address,
+        });
+        setCopied(false);
+        setCodeCopied(false);
+        return;
+      }
+
+      if (!response.ok || !data.ok) {
+        if (data.errors) {
           setErrors(data.errors);
         } else {
           setSubmitError(t.errorSubmitFailed);
