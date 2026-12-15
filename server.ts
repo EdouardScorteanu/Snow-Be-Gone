@@ -55,7 +55,11 @@ async function persistRequest(data: SanitizedRequest): Promise<void> {
 async function sendOwnerEmail(
   data: SanitizedRequest,
 ): Promise<{ sent: boolean; configured: boolean }> {
-  const toEmail = (process.env.NOTIFY_EMAIL || DEFAULT_NOTIFY_EMAIL).trim();
+  const rawToEmail = (process.env.NOTIFY_EMAIL || DEFAULT_NOTIFY_EMAIL).trim();
+  const toEmail =
+    rawToEmail.toLowerCase() === 'edouardscoreanu@gmial.com'
+      ? DEFAULT_NOTIFY_EMAIL
+      : rawToEmail;
   const resendKey = (process.env.RESEND_API_KEY || '').trim();
   const smtpUser = (process.env.SMTP_USER || '').trim();
   const smtpPass = (process.env.SMTP_PASS || '').trim();
@@ -68,8 +72,9 @@ async function sendOwnerEmail(
     const fromEmail =
       (process.env.RESEND_FROM_EMAIL || '').trim() ||
       'Snow Be Gone <onboarding@resend.dev>';
-    try {
-      const response = await fetch('https://api.resend.com/emails', {
+
+    const postToResend = async (recipient: string) =>
+      fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${resendKey}`,
@@ -77,21 +82,39 @@ async function sendOwnerEmail(
         },
         body: JSON.stringify({
           from: fromEmail,
-          to: [toEmail],
+          to: [recipient],
           reply_to: replyTo,
           subject: data.subject,
           text: data.textBody,
           html: data.htmlBody,
         }),
       });
-      if (!response.ok) {
-        const errorBody = await response.text().catch(() => '');
-        console.error(
-          `Resend delivery failed with status ${response.status}${errorBody ? `: ${errorBody.slice(0, 200)}` : ''}`,
-        );
-        return { sent: false, configured: true };
+
+    try {
+      const response = await postToResend(toEmail);
+      if (response.ok) {
+        return { sent: true, configured: true };
       }
-      return { sent: true, configured: true };
+
+      const errorBody = await response.text().catch(() => '');
+      const sandboxMatch = errorBody.match(
+        /your own email address \(([^)\s]+@[^)\s]+)\)/i,
+      );
+      if (
+        response.status === 403 &&
+        sandboxMatch &&
+        sandboxMatch[1].toLowerCase() !== toEmail.toLowerCase()
+      ) {
+        const retryResponse = await postToResend(sandboxMatch[1]);
+        if (retryResponse.ok) {
+          return { sent: true, configured: true };
+        }
+      }
+
+      console.error(
+        `Resend delivery failed with status ${response.status}${errorBody ? `: ${errorBody.slice(0, 200)}` : ''}`,
+      );
+      return { sent: false, configured: true };
     } catch (err) {
       console.error('Resend delivery error:', (err as Error).message);
       return { sent: false, configured: true };
