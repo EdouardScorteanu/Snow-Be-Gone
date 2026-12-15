@@ -1,4 +1,3 @@
-import { Snowflake } from 'lucide-react';
 import type { TranslationDictionary } from '../data/translations';
 
 interface HeaderProps {
@@ -11,9 +10,15 @@ export function Header({ t }: HeaderProps) {
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
         <a
           href="#"
-          className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap font-display text-lg font-extrabold tracking-normal text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400"
+          className="inline-flex shrink-0 items-center gap-3 whitespace-nowrap font-display text-lg font-extrabold tracking-normal text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400"
         >
-          <Snowflake className="h-5 w-5 text-sky-400" aria-hidden="true" />
+          <img
+            src="/logo-mark.png"
+            alt="Snow Be Gone logo"
+            width={40}
+            height={40}
+            className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain p-0.5 shadow-sm ring-1 ring-white/25"
+          />
           <span>
             <span className="text-sky-400">Snow</span>{' '}
             <span>Be Gone</span>

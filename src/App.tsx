@@ -78,6 +78,7 @@ export default function App() {
           onRequestQuote={handleRequestQuote}
         />
         <ContactSection
+          lang={lang}
           t={t}
           planType={planType}
           onChangePlanType={setPlanType}

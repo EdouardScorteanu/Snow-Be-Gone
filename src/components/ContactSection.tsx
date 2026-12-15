@@ -1,19 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Copy, Gift, Mail, MessageSquare, Phone, Tag } from 'lucide-react';
+import { Check, Copy, Gift, Mail, Phone, Tag } from 'lucide-react';
 import { BUSINESS_INFO, type TranslationDictionary } from '../data/translations';
 import {
   buildBookingMessage,
   buildEmailHref,
-  buildSmsHref,
   generateShareableReferralCode,
   isReferralCodeValid,
   normalizeReferralCode,
   validateBookingForm,
   type BookingValidationErrors,
+  type Language,
   type PlanType,
 } from '../utils/pricing';
 
 interface ContactSectionProps {
+  lang: Language;
   t: TranslationDictionary;
   planType: PlanType;
   onChangePlanType: (plan: PlanType) => void;
@@ -23,7 +24,15 @@ interface ContactSectionProps {
   onChangeNotes: (notes: string) => void;
 }
 
+interface SubmissionState {
+  deliveredDirectly: boolean;
+  shareableCode: string;
+  fallbackMessage: string;
+  fallbackAddress: string;
+}
+
 export function ContactSection({
+  lang,
   t,
   planType,
   onChangePlanType,
@@ -36,17 +45,19 @@ export function ContactSection({
   const [contact, setContact] = useState('');
   const [address, setAddress] = useState('');
   const [errors, setErrors] = useState<BookingValidationErrors>({});
-  const [preparedMessage, setPreparedMessage] = useState<string | null>(null);
-  const [preparedAddress, setPreparedAddress] = useState('');
-  const [generatedReferralCode, setGeneratedReferralCode] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submission, setSubmission] = useState<SubmissionState | null>(null);
   const [copied, setCopied] = useState(false);
   const [codeCopied, setCodeCopied] = useState(false);
 
   const referralValid = isReferralCodeValid(referralCode);
   const normalizedReferral = normalizeReferralCode(referralCode);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+
     const nextErrors = validateBookingForm({
       name,
       contact,
@@ -58,15 +69,14 @@ export function ContactSection({
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
-      setPreparedMessage(null);
-      setGeneratedReferralCode(null);
+      setSubmission(null);
       return;
     }
 
     const planDisplayText =
       planType === 'seasonal' ? t.formPlanSeasonal : t.formPlanOneTime;
 
-    const message = buildBookingMessage(
+    const fallbackMessage = buildBookingMessage(
       { name, contact, address, planType, referralCode, notes },
       planDisplayText,
       {
@@ -81,17 +91,60 @@ export function ContactSection({
       },
     );
 
-    setPreparedMessage(message);
-    setPreparedAddress(address);
-    setGeneratedReferralCode(generateShareableReferralCode(name, address));
-    setCopied(false);
-    setCodeCopied(false);
+    setIsSubmitting(true);
+    try {
+      const response = await fetch('/api/requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          contact,
+          address,
+          planType,
+          referralCode,
+          notes,
+          lang,
+        }),
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok || !data?.ok) {
+        if (data?.errors) {
+          setErrors(data.errors);
+        } else {
+          setSubmitError(t.errorSubmitFailed);
+        }
+        setSubmission(null);
+        return;
+      }
+
+      const deliveredDirectly = Boolean(data.emailSent);
+      const shareableCode =
+        typeof data.shareableReferralCode === 'string'
+          ? data.shareableReferralCode
+          : generateShareableReferralCode(name, address);
+
+      setSubmission({
+        deliveredDirectly,
+        shareableCode,
+        fallbackMessage,
+        fallbackAddress: address,
+      });
+      setCopied(false);
+      setCodeCopied(false);
+    } catch {
+      setSubmitError(t.errorSubmitFailed);
+      setSubmission(null);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleCopy = async () => {
-    if (!preparedMessage) return;
+    if (!submission) return;
     try {
-      await navigator.clipboard.writeText(preparedMessage);
+      await navigator.clipboard.writeText(submission.fallbackMessage);
       setCopied(true);
     } catch {
       setCopied(false);
@@ -99,24 +152,21 @@ export function ContactSection({
   };
 
   const handleCopyShareCode = async () => {
-    if (!generatedReferralCode) return;
+    if (!submission) return;
     try {
-      await navigator.clipboard.writeText(generatedReferralCode);
+      await navigator.clipboard.writeText(submission.shareableCode);
       setCodeCopied(true);
     } catch {
       setCodeCopied(false);
     }
   };
 
-  const smsHref = preparedMessage
-    ? buildSmsHref(BUSINESS_INFO.phoneUri, preparedMessage)
-    : '#';
-  const emailHref = preparedMessage
+  const emailHref = submission
     ? buildEmailHref(
         BUSINESS_INFO.email,
         t.msgSubjectPrefix,
-        preparedAddress,
-        preparedMessage,
+        submission.fallbackAddress,
+        submission.fallbackMessage,
       )
     : '#';
 
@@ -161,14 +211,6 @@ export function ContactSection({
             >
               <Phone className="h-4 w-4 text-[#0284c7]" aria-hidden="true" />
               <span className="font-mono tabular-nums">{BUSINESS_INFO.phoneIntl}</span>
-            </a>
-
-            <a
-              href={`sms:${BUSINESS_INFO.phoneUri}`}
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-[#bae6fd] bg-[#eef6fd] px-4 py-2 text-sm font-semibold text-[#0c2747] transition-colors duration-150 hover:border-[#0284c7] hover:bg-[#e0f2fe]"
-            >
-              <MessageSquare className="h-4 w-4 text-[#0284c7]" aria-hidden="true" />
-              <span>{t.directText}</span>
             </a>
 
             <a
@@ -349,81 +391,87 @@ export function ContactSection({
               />
             </div>
 
+            {submitError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+              >
+                {submitError}
+              </p>
+            )}
+
             <button
               type="submit"
-              className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[#0284c7] px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#0369a1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7]"
+              disabled={isSubmitting}
+              className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[#0284c7] px-6 py-3 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#0369a1] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284c7] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {t.formSubmit}
+              {isSubmitting ? t.formSubmitting : t.formSubmit}
             </button>
 
-            {preparedMessage && (
+            {submission && (
               <div
                 data-testid="booking-prepared"
                 className="space-y-4 rounded-lg border border-emerald-300 bg-emerald-50 p-5 text-center text-emerald-950"
               >
                 <div className="flex items-center justify-center gap-2 text-sm font-semibold">
-                  <Check className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-                  <span>{t.msgReady}</span>
+                  <Check className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                  <span>
+                    {submission.deliveredDirectly
+                      ? t.msgSentDirect
+                      : t.msgSavedWithFallback}
+                  </span>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <a
-                    href={smsHref}
-                    className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0284c7] px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#0369a1]"
-                  >
-                    <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                    <span>{t.msgSmsBtn}</span>
-                  </a>
+                {!submission.deliveredDirectly && (
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <a
+                      href={emailHref}
+                      className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0284c7] px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#0369a1]"
+                    >
+                      <Mail className="h-4 w-4" aria-hidden="true" />
+                      <span>{t.msgEmailBtn}</span>
+                    </a>
 
-                  <a
-                    href={emailHref}
-                    className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#b8cee6] bg-white px-4 py-2 text-sm font-semibold text-[#0c2747] transition-colors duration-150 hover:border-[#0284c7] hover:text-[#0284c7]"
-                  >
-                    <Mail className="h-4 w-4" aria-hidden="true" />
-                    <span>{t.msgEmailBtn}</span>
-                  </a>
-
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="inline-flex min-h-[42px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#b8cee6] bg-white px-4 py-2 text-sm font-semibold text-[#0c2747] transition-colors duration-150 hover:border-[#0284c7] hover:text-[#0284c7]"
-                  >
-                    <Copy className="h-4 w-4" aria-hidden="true" />
-                    <span>{copied ? t.msgCopiedBtn : t.msgCopyBtn}</span>
-                  </button>
-                </div>
-
-                {generatedReferralCode && (
-                  <div
-                    data-testid="generated-referral-box"
-                    className="border-t border-emerald-200 pt-4 text-left sm:flex sm:items-center sm:justify-between sm:gap-4"
-                  >
-                    <div>
-                      <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
-                        {t.yourReferralTitle}
-                      </div>
-                      <p className="mt-0.5 text-xs text-emerald-900">
-                        {t.yourReferralDesc}
-                      </p>
-                    </div>
-                    <div className="mt-3 flex shrink-0 items-center gap-2 sm:mt-0">
-                      <span
-                        data-testid="generated-referral-code"
-                        className="rounded-md border border-emerald-300 bg-white px-3 py-1.5 font-mono text-sm font-bold tracking-wider text-emerald-950"
-                      >
-                        {generatedReferralCode}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleCopyShareCode}
-                        className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors duration-150 hover:bg-emerald-100"
-                      >
-                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{codeCopied ? t.copiedCodeBtn : t.copyCodeBtn}</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCopy}
+                      className="inline-flex min-h-[42px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-[#b8cee6] bg-white px-4 py-2 text-sm font-semibold text-[#0c2747] transition-colors duration-150 hover:border-[#0284c7] hover:text-[#0284c7]"
+                    >
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                      <span>{copied ? t.msgCopiedBtn : t.msgCopyBtn}</span>
+                    </button>
                   </div>
                 )}
+
+                <div
+                  data-testid="generated-referral-box"
+                  className="border-t border-emerald-200 pt-4 text-left sm:flex sm:items-center sm:justify-between sm:gap-4"
+                >
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wide text-emerald-800">
+                      {t.yourReferralTitle}
+                    </div>
+                    <p className="mt-0.5 text-xs text-emerald-900">
+                      {t.yourReferralDesc}
+                    </p>
+                  </div>
+                  <div className="mt-3 flex shrink-0 items-center gap-2 sm:mt-0">
+                    <span
+                      data-testid="generated-referral-code"
+                      className="rounded-md border border-emerald-300 bg-white px-3 py-1.5 font-mono text-sm font-bold tracking-wider text-emerald-950"
+                    >
+                      {submission.shareableCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyShareCode}
+                      className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors duration-150 hover:bg-emerald-100"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{codeCopied ? t.copiedCodeBtn : t.copyCodeBtn}</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </form>
