@@ -120,7 +120,7 @@ export function ContactSection({
         if (isGithubPages) {
           try {
             const fallbackResult = await postRequest(
-              'https://ais-pre-cw4zqgaxmqqthu7clgxnjd-595409422241.us-west1.run.app/api/requests',
+              'https://snow-be-gone.ai.studio/api/requests',
             );
             response = fallbackResult.res;
             data = fallbackResult.json;
