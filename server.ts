@@ -42,9 +42,14 @@ async function persistRequest(data: SanitizedRequest): Promise<void> {
     createdAt: data.createdAt,
     lang: data.lang,
     name: data.values.name,
-    contact: data.values.contact,
+    phone: data.values.phone,
+    email: data.values.email || null,
     address: data.values.address,
     planType: data.values.planType,
+    preferredDate: data.values.preferredDate,
+    preferredTimeSlots: data.values.preferredTimeSlots,
+    hasEarlyMorning: data.hasEarlyMorning,
+    includeCarClearing: Boolean(data.values.includeCarClearing),
     referralCode: data.values.referralCode || null,
     notes: data.values.notes || null,
     shareableReferralCode: data.shareableReferralCode,
@@ -64,9 +69,10 @@ async function sendOwnerEmail(
   const smtpUser = (process.env.SMTP_USER || '').trim();
   const smtpPass = (process.env.SMTP_PASS || '').trim();
 
-  const replyTo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.values.contact)
-    ? data.values.contact
-    : undefined;
+  const replyTo =
+    data.values.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.values.email)
+      ? data.values.email
+      : undefined;
 
   if (resendKey) {
     const fromEmail =

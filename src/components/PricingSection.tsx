@@ -121,6 +121,10 @@ export function PricingSection({ t, onSelectPlan }: PricingSectionProps) {
             </button>
           </div>
         </div>
+
+        <p className="mt-6 text-center text-xs font-medium leading-relaxed text-[#354c66] sm:text-sm">
+          {t.pricingAddonsNote}
+        </p>
       </div>
     </section>
   );

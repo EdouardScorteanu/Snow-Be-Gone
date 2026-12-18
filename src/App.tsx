@@ -29,6 +29,7 @@ export default function App() {
   const [lang, setLang] = useState<Language>(getInitialLanguage);
   const [size, setSize] = useState<PropertySize>('small');
   const [includePatio, setIncludePatio] = useState(false);
+  const [includeCar, setIncludeCar] = useState(false);
   const [snowfall, setSnowfall] = useState<SnowfallLevel>('light');
   const [isSeasonal, setIsSeasonal] = useState(true);
   const [planType, setPlanType] = useState<PlanType>('seasonal');
@@ -69,6 +70,8 @@ export default function App() {
           onChangeSize={setSize}
           includePatio={includePatio}
           onChangeIncludePatio={setIncludePatio}
+          includeCar={includeCar}
+          onChangeIncludeCar={setIncludeCar}
           snowfall={snowfall}
           onChangeSnowfall={setSnowfall}
           isSeasonal={isSeasonal}
@@ -82,6 +85,8 @@ export default function App() {
           t={t}
           planType={planType}
           onChangePlanType={setPlanType}
+          includeCar={includeCar}
+          onChangeIncludeCar={setIncludeCar}
           referralCode={referralCode}
           onChangeReferralCode={setReferralCode}
           notes={notes}

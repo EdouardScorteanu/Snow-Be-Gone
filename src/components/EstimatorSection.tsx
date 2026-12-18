@@ -1,4 +1,4 @@
-import { Check, Tag } from 'lucide-react';
+import { Car, Check, Tag } from 'lucide-react';
 import type { TranslationDictionary } from '../data/translations';
 import {
   calculateEstimate,
@@ -16,6 +16,8 @@ interface EstimatorSectionProps {
   onChangeSize: (size: PropertySize) => void;
   includePatio: boolean;
   onChangeIncludePatio: (includePatio: boolean) => void;
+  includeCar: boolean;
+  onChangeIncludeCar: (includeCar: boolean) => void;
   snowfall: SnowfallLevel;
   onChangeSnowfall: (snowfall: SnowfallLevel) => void;
   isSeasonal: boolean;
@@ -32,6 +34,8 @@ export function EstimatorSection({
   onChangeSize,
   includePatio,
   onChangeIncludePatio,
+  includeCar,
+  onChangeIncludeCar,
   snowfall,
   onChangeSnowfall,
   isSeasonal,
@@ -43,6 +47,7 @@ export function EstimatorSection({
   const estimate = calculateEstimate({
     size,
     includePatio,
+    includeCar,
     snowfall,
     isSeasonal,
     referralCode,
@@ -68,6 +73,9 @@ export function EstimatorSection({
       `${t.notePatio}: ${patioLabel}`,
       `${t.noteSnow}: ${snowLabelMap[snowfall]}`,
     ];
+    if (includeCar) {
+      parts.push(`${t.noteCar}: ${t.msgCarYes}`);
+    }
     if (estimate.hasReferralDiscount) {
       parts.push(`${t.noteReferral}: ${estimate.normalizedReferralCode}`);
     }
@@ -153,6 +161,26 @@ export function EstimatorSection({
               </div>
 
               <label
+                htmlFor="est-car-toggle"
+                className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#c8daee] bg-[#f8fbff] p-3.5 transition-colors hover:border-[#0284c7]/60"
+              >
+                <input
+                  id="est-car-toggle"
+                  type="checkbox"
+                  checked={includeCar}
+                  onChange={(e) => onChangeIncludeCar(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#0284c7]"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center gap-1.5 text-sm font-semibold text-[#0c2747]">
+                    <Car className="h-4 w-4 text-[#0284c7]" aria-hidden="true" />
+                    <span>{t.estCarToggleTitle}</span>
+                  </div>
+                  <div className="text-xs text-[#475d77]">{t.estCarToggleSub}</div>
+                </div>
+              </label>
+
+              <label
                 htmlFor="est-seasonal-toggle"
                 className="flex cursor-pointer items-start gap-3 rounded-lg border border-sky-200 bg-[#e8f2fc] p-3.5"
               >
@@ -216,6 +244,10 @@ export function EstimatorSection({
                   {formattedRange}
                 </div>
 
+                <div className="mt-2 text-xs font-semibold text-amber-300">
+                  {t.estEstimationBadge}
+                </div>
+
                 <div className="mt-3 flex flex-col items-center gap-1.5 text-xs font-semibold">
                   {isSeasonal ? (
                     <span className="inline-flex items-center gap-1.5 text-emerald-300">
@@ -236,6 +268,18 @@ export function EstimatorSection({
                       </span>
                     </span>
                   )}
+
+                  {includeCar && (
+                    <span className="inline-flex items-center gap-1.5 text-sky-200">
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{t.estCarNote}</span>
+                    </span>
+                  )}
+
+                  <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t.estSaltNote}</span>
+                  </span>
                 </div>
 
                 <p className="mt-4 text-xs leading-relaxed text-slate-300">
